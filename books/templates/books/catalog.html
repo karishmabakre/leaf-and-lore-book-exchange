@@ -1,0 +1,244 @@
+
+{% extends "base.html" %}
+
+{% block title %}Explore Books | Leaf & Lore{% endblock %}
+
+{% block content %}
+
+<section class="hero">
+
+    <div class="container hero-inner">
+
+        <p class="eyebrow">THE COMMUNITY BOOK EXCHANGE</p>
+
+        <h1>
+            Good books deserve
+            <br>
+            <em>another chapter.</em>
+        </h1>
+
+        <p class="hero-copy">
+            Discover books shared by readers around you.
+            List a favourite, find your next read, and keep
+            stories moving.
+        </p>
+
+        <a href="{% url 'book_create' %}" class="btn btn-warm">
+            Share a Book ↗
+        </a>
+
+    </div>
+
+    <div class="hero-mark">L<span>&</span>L</div>
+
+</section>
+
+
+<section class="container catalog-section">
+
+    <div class="section-heading">
+
+        <div>
+            <p class="eyebrow">THE READING ROOM</p>
+            <h2>Find Your Next Favourite</h2>
+        </div>
+
+        <span class="muted">
+            {{ page_obj.paginator.count }} Listings
+        </span>
+
+    </div>
+
+
+    <!-- Search and Filter -->
+
+    <form method="get" class="filter-bar">
+
+        <input
+            type="search"
+            name="q"
+            class="form-control"
+            placeholder="Search title, author or ISBN..."
+            value="{{ query }}"
+        >
+
+        <select name="status" class="form-select">
+
+            <option value="">All Availability</option>
+
+            <option value="Available"
+                {% if selected_status == "Available" %}selected{% endif %}>
+                Available
+            </option>
+
+            <option value="Reserved"
+                {% if selected_status == "Reserved" %}selected{% endif %}>
+                Reserved
+            </option>
+
+            <option value="Borrowed"
+                {% if selected_status == "Borrowed" %}selected{% endif %}>
+                Borrowed
+            </option>
+
+        </select>
+
+        <button type="submit" class="btn btn-dark">
+            Search
+        </button>
+
+        <a href="{% url 'catalog' %}" class="btn btn-outline-secondary">
+            Clear
+        </a>
+
+    </form>
+
+
+    <!-- Book Cards -->
+
+    <div class="row g-4">
+
+        {% for book in page_obj %}
+
+        <div class="col-md-6 col-lg-4">
+
+            <article class="book-card">
+
+                <div class="book-art">
+
+                    <span class="book-symbol">✧</span>
+
+                    <span class="book-edition">
+                        {{ book.edition|default:"COMMUNITY EDITION" }}
+                    </span>
+
+                    <span class="book-art-title">
+                        {{ book.title|truncatechars:34 }}
+                    </span>
+
+                    <span class="book-art-author">
+                        {{ book.author }}
+                    </span>
+
+                </div>
+
+
+                <div class="book-card-body">
+
+                    <div class="d-flex justify-content-between align-items-center">
+
+                        <span class="status status-{{ book.availability_status|lower }}">
+                            {{ book.availability_status }}
+                        </span>
+
+                        <small class="muted">
+                            {{ book.copy_count }} Copies
+                        </small>
+
+                    </div>
+
+                    <h3>{{ book.title }}</h3>
+
+                    <p class="muted">
+                        By {{ book.author }}
+                    </p>
+
+                    <div class="card-bottom">
+
+                        <small>
+                            Shared by {{ book.owner.username }}
+                        </small>
+
+                        <a href="{% url 'book_detail' book.pk %}">
+                            View Book ↗
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </article>
+
+        </div>
+
+        {% empty %}
+
+        <div class="col-12">
+
+            <div class="empty-state">
+
+                <span>✧</span>
+
+                <h3>No Books Found</h3>
+
+                <p>
+                    Try another search or be the first to
+                    add a book listing.
+                </p>
+
+                <a href="{% url 'book_create' %}" class="btn btn-dark">
+                    List a Book
+                </a>
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+
+    <!-- Pagination -->
+
+    {% if page_obj.paginator.num_pages > 1 %}
+
+    <nav class="pagination-wrap">
+
+        <span>
+            Page {{ page_obj.number }}
+            of {{ page_obj.paginator.num_pages }}
+        </span>
+
+        <div class="d-flex gap-2 align-items-center">
+
+            {% if page_obj.has_previous %}
+
+            <a class="page-link-custom"
+               href="?q={{ query|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.previous_page_number }}">
+                ← Previous
+            </a>
+
+            {% endif %}
+
+
+            {% for number in page_obj.paginator.page_range %}
+
+            <a class="page-number {% if page_obj.number == number %}active{% endif %}"
+               href="?q={{ query|urlencode }}&status={{ selected_status|urlencode }}&page={{ number }}">
+
+                {{ number }}
+
+            </a>
+
+            {% endfor %}
+
+
+            {% if page_obj.has_next %}
+
+            <a class="page-link-custom"
+               href="?q={{ query|urlencode }}&status={{ selected_status|urlencode }}&page={{ page_obj.next_page_number }}">
+                Next →
+            </a>
+
+            {% endif %}
+
+        </div>
+
+    </nav>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

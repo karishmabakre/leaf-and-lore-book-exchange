@@ -1,0 +1,44 @@
+
+{% extends "base.html" %}
+
+{% block title %}Delete Book | Leaf & Lore{% endblock %}
+
+{% block content %}
+
+<div class="container narrow-section">
+
+    <div class="form-panel">
+
+        <p class="eyebrow">REMOVE LISTING</p>
+
+        <h1>Delete This Book?</h1>
+
+        <p>
+            Are you sure you want to delete
+            <strong>{{ book.title }}</strong>?
+        </p>
+
+        <p class="muted">
+            This action cannot be undone.
+        </p>
+
+        <form method="post">
+
+            {% csrf_token %}
+
+            <button type="submit" class="btn btn-danger">
+                Yes, Delete
+            </button>
+
+            <a href="{% url 'book_detail' book.pk %}"
+               class="btn btn-outline-secondary">
+                Cancel
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

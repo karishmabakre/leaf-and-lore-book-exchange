@@ -1,0 +1,80 @@
+
+{% extends "base.html" %}
+
+{% block title %}My Profile | Leaf & Lore{% endblock %}
+
+{% block content %}
+
+<div class="container narrow-section">
+
+    <div class="form-panel">
+
+        <p class="eyebrow">YOUR ACCOUNT</p>
+
+        <h1>Profile Settings</h1>
+
+        <p class="muted">
+            Manage your account and profile picture.
+        </p>
+
+        <div class="profile-info">
+
+            {% if profile_obj.avatar %}
+
+                <img src="{{ profile_obj.avatar.url }}"
+                     alt="Profile Picture"
+                     class="avatar-preview">
+
+            {% else %}
+
+                <div class="avatar-placeholder">
+                    {{ user.username|first|upper }}
+                </div>
+
+            {% endif %}
+
+            <h4>{{ user.username }}</h4>
+
+            <p class="muted">{{ user.email }}</p>
+
+        </div>
+
+        <hr>
+
+        <form method="post" enctype="multipart/form-data">
+
+            {% csrf_token %}
+
+            {% for field in form %}
+
+            <div class="mb-3">
+
+                <label class="form-label" for="{{ field.id_for_label }}">
+                    {{ field.label }}
+                </label>
+
+                {{ field }}
+
+                {% for error in field.errors %}
+                    <div class="field-error">{{ error }}</div>
+                {% endfor %}
+
+            </div>
+
+            {% endfor %}
+
+            <button type="submit" class="btn btn-dark w-100">
+                Update Profile Picture
+            </button>
+
+        </form>
+
+        <small class="muted d-block mt-3">
+            Allowed formats: JPG, JPEG, PNG and WEBP. Maximum size: 2 MB.
+        </small>
+
+    </div>
+
+</div>
+
+{% endblock %}

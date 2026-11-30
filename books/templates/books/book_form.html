@@ -1,0 +1,64 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ heading }} | Leaf & Lore{% endblock %}
+
+{% block content %}
+
+<div class="container narrow-section">
+
+    <a href="{% url 'catalog' %}" class="back-link">
+        ← Back to Catalog
+    </a>
+
+    <div class="form-panel mt-4">
+
+        <p class="eyebrow">COMMUNITY LIBRARY</p>
+
+        <h1>{{ heading }}</h1>
+
+        <p class="muted">
+            Add clear details so another reader can discover your book.
+        </p>
+
+        <form method="post">
+
+            {% csrf_token %}
+
+            {% for field in form %}
+
+            <div class="mb-3">
+
+                <label class="form-label" for="{{ field.id_for_label }}">
+                    {{ field.label }}
+                </label>
+
+                {{ field }}
+
+                {% if field.help_text %}
+                    <div class="form-text">{{ field.help_text }}</div>
+                {% endif %}
+
+                {% for error in field.errors %}
+                    <div class="field-error">{{ error }}</div>
+                {% endfor %}
+
+            </div>
+
+            {% endfor %}
+
+            {% for error in form.non_field_errors %}
+                <div class="field-error">{{ error }}</div>
+            {% endfor %}
+
+            <button type="submit" class="btn btn-dark btn-lg w-100">
+                Save Book Listing
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

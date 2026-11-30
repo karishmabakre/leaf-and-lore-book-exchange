@@ -1,0 +1,131 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ book.title }} | Leaf & Lore{% endblock %}
+
+{% block content %}
+
+<div class="container page-section">
+
+    <a href="{% url 'catalog' %}" class="back-link">
+        ← Back to Catalog
+    </a>
+
+    <div class="row g-5 mt-2">
+
+        <div class="col-md-5">
+
+            <div class="detail-art">
+
+                <span>✧</span>
+
+                <h2>{{ book.title }}</h2>
+
+                <p>{{ book.author }}</p>
+
+                <small>LEAF & LORE COMMUNITY LIBRARY</small>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-7">
+
+            <p class="eyebrow">BOOK DETAILS</p>
+
+            <h1 class="detail-title">
+                {{ book.title }}
+            </h1>
+
+            <p class="lead muted">
+                By {{ book.author }}
+            </p>
+
+            <span class="status status-{{ book.availability_status|lower }}">
+                {{ book.availability_status }}
+            </span>
+
+            <p class="detail-description">
+                {{ book.description|default:"This book is ready for its next reader. Contact the owner to learn more." }}
+            </p>
+
+
+            <div class="detail-facts">
+
+                <div>
+                    <small>ISBN</small>
+                    <strong>{{ book.isbn }}</strong>
+                </div>
+
+                <div>
+                    <small>Edition</small>
+                    <strong>{{ book.edition|default:"Not specified" }}</strong>
+                </div>
+
+                <div>
+                    <small>Copies</small>
+                    <strong>{{ book.copy_count }}</strong>
+                </div>
+
+                <div>
+                    <small>Shared By</small>
+                    <strong>{{ book.owner.username }}</strong>
+                </div>
+
+            </div>
+
+
+            {% if user == book.owner %}
+
+                <div class="d-flex gap-2 mt-4">
+
+                    <a href="{% url 'book_update' book.pk %}"
+                       class="btn btn-dark">
+                        Edit Listing
+                    </a>
+
+                    <a href="{% url 'book_delete' book.pk %}"
+                       class="btn btn-outline-danger">
+                        Delete
+                    </a>
+
+                </div>
+
+            {% elif user.is_authenticated %}
+
+                <div class="inquiry-box">
+
+                    <h3>Ask to Borrow This Book</h3>
+
+                    <form method="post"
+                          action="{% url 'borrow_inquiry' book.pk %}">
+
+                        {% csrf_token %}
+
+                        {{ form.as_p }}
+
+                        <button type="submit" class="btn btn-dark">
+                            Send Inquiry
+                        </button>
+
+                    </form>
+
+                </div>
+
+            {% else %}
+
+                <p class="mt-4">
+                    <a href="{% url 'login' %}">Log in</a>
+                    to send a borrowing inquiry.
+                </p>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
