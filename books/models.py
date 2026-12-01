@@ -18,6 +18,7 @@ def validate_image_size(image):
 
 
 # Book Model
+
 class Book(models.Model):
 
     AVAILABILITY_CHOICES = [
@@ -43,10 +44,19 @@ class Book(models.Model):
         ]
     )
 
+    # Total number of copies owned
     copy_count = models.PositiveIntegerField(
         default=1,
         validators=[
-            MinValueValidator(0),
+            MinValueValidator(1),
+            MaxValueValidator(1000)
+        ]
+    )
+
+    # Number of copies currently available
+    available_copies = models.PositiveIntegerField(
+        default=1,
+        validators=[
             MaxValueValidator(1000)
         ]
     )
@@ -118,16 +128,10 @@ class Profile(models.Model):
     )
 
     image = models.ImageField(
-        upload_to='profile_images/',
-        blank=True,
-        null=True,
-        validators=[
-            FileExtensionValidator(
-                allowed_extensions=['jpg', 'jpeg', 'png', 'webp']
-            ),
-            validate_image_size,
-        ]
-    )
+    upload_to='profile_images/',
+    blank=True,
+    null=True
+)
 
     def __str__(self):
         return self.user.username

@@ -6,21 +6,21 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.db import transaction
 from django.views.decorators.http import require_POST
 
 from .models import Book, Profile, BorrowingInquiry
 from .forms import BookForm, ProfileForm, BorrowingInquiryForm
 
 
-# --------------------------------------------------
 # 1. BOOK CATALOG WITH SEARCH AND PAGINATION
-# --------------------------------------------------
 
 def catalog(request):
 
-    books = Book.objects.select_related('owner').all().order_by('-created_at')
+    books = Book.objects.select_related(
+        'owner'
+    ).all().order_by('-created_at')
 
-    # Search books by title, author, ISBN or description
     query = request.GET.get('q', '').strip()
 
     if query:
@@ -31,47 +31,37 @@ def catalog(request):
             Q(description__icontains=query)
         )
 
-    # Filter books by availability
     status = request.GET.get('status', '').strip()
 
     if status:
         books = books.filter(availability_status=status)
 
-    # Display 6 books per page
     paginator = Paginator(books, 6)
 
-    page_number = request.GET.get('page')
-
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     context = {
         'books': page_obj,
         'page_obj': page_obj,
         'query': query,
         'status': status,
+        'selected_status': status,
     }
 
     return render(request, 'books/catalog.html', context)
 
 
-# --------------------------------------------------
 # 2. ADD A NEW BOOK
-# --------------------------------------------------
 
 @login_required
 def book_create(request):
 
     if request.method == 'POST':
-
         form = BookForm(request.POST, request.FILES)
 
         if form.is_valid():
-
             book = form.save(commit=False)
-
-            # Assign the logged-in user as book owner
             book.owner = request.user
-
             book.save()
 
             messages.success(
@@ -90,9 +80,7 @@ def book_create(request):
     })
 
 
-# --------------------------------------------------
 # 3. VIEW BOOK DETAILS
-# --------------------------------------------------
 
 def book_detail(request, pk):
 
@@ -109,14 +97,11 @@ def book_detail(request, pk):
     })
 
 
-# --------------------------------------------------
 # 4. UPDATE BOOK DETAILS
-# --------------------------------------------------
 
 @login_required
 def book_update(request, pk):
 
-    # Only the owner can update their book
     book = get_object_or_404(
         Book,
         pk=pk,
@@ -124,7 +109,6 @@ def book_update(request, pk):
     )
 
     if request.method == 'POST':
-
         form = BookForm(
             request.POST,
             request.FILES,
@@ -132,7 +116,6 @@ def book_update(request, pk):
         )
 
         if form.is_valid():
-
             form.save()
 
             messages.success(
@@ -152,20 +135,29 @@ def book_update(request, pk):
     })
 
 
-# --------------------------------------------------
 # 5. DELETE A BOOK
-# --------------------------------------------------
 
 @login_required
 @require_POST
 def book_delete(request, pk):
 
-    # Only the owner can delete their book
     book = get_object_or_404(
         Book,
         pk=pk,
         owner=request.user
     )
+
+    # Do not delete a book with active inquiries.
+    if book.borrowinginquiry_set.filter(
+        status='Pending'
+    ).exists():
+
+        messages.error(
+            request,
+            'You cannot delete a book with pending inquiries.'
+        )
+
+        return redirect('book_detail', pk=book.pk)
 
     book.delete()
 
@@ -177,57 +169,58 @@ def book_delete(request, pk):
     return redirect('catalog')
 
 
-# --------------------------------------------------
 # 6. SUBMIT A BORROWING INQUIRY
-# --------------------------------------------------
 
 @login_required
 def borrow_inquiry(request, pk):
 
     book = get_object_or_404(Book, pk=pk)
 
-    # Prevent users from requesting their own books
-    if book.owner == request.user:
+    if request.method != 'POST':
+        return redirect('book_detail', pk=book.pk)
 
+    if book.owner == request.user:
         messages.error(
             request,
             'You cannot send an inquiry for your own book.'
         )
-
         return redirect('book_detail', pk=book.pk)
 
-    # Prevent requests for unavailable books
     if book.availability_status != 'Available':
-
         messages.error(
             request,
             'This book is currently not available.'
         )
-
         return redirect('book_detail', pk=book.pk)
 
-    if request.method == 'POST':
+    existing_inquiry = BorrowingInquiry.objects.filter(
+        book=book,
+        user=request.user,
+        status='Pending'
+    ).exists()
 
-        form = BorrowingInquiryForm(request.POST)
+    if existing_inquiry:
+        messages.warning(
+            request,
+            'You already have a pending inquiry for this book.'
+        )
+        return redirect('book_detail', pk=book.pk)
 
-        if form.is_valid():
+    form = BorrowingInquiryForm(request.POST)
 
-            inquiry = form.save(commit=False)
+    if form.is_valid():
 
-            inquiry.book = book
-            inquiry.user = request.user
+        inquiry = form.save(commit=False)
+        inquiry.book = book
+        inquiry.user = request.user
+        inquiry.save()
 
-            inquiry.save()
+        messages.success(
+            request,
+            'Your borrowing inquiry has been submitted successfully!'
+        )
 
-            messages.success(
-                request,
-                'Your borrowing inquiry has been submitted successfully!'
-            )
-
-            return redirect('book_detail', pk=book.pk)
-
-    else:
-        form = BorrowingInquiryForm()
+        return redirect('book_detail', pk=book.pk)
 
     return render(request, 'books/detail.html', {
         'book': book,
@@ -235,9 +228,7 @@ def borrow_inquiry(request, pk):
     })
 
 
-# --------------------------------------------------
 # 7. USER SIGNUP
-# --------------------------------------------------
 
 def signup(request):
 
@@ -245,14 +236,11 @@ def signup(request):
         return redirect('catalog')
 
     if request.method == 'POST':
-
         form = UserCreationForm(request.POST)
 
         if form.is_valid():
-
             user = form.save()
 
-            # Create a profile for the new user
             Profile.objects.get_or_create(user=user)
 
             login(request, user)
@@ -272,9 +260,7 @@ def signup(request):
     })
 
 
-# --------------------------------------------------
 # 8. USER PROFILE
-# --------------------------------------------------
 
 @login_required
 def profile(request):
@@ -284,7 +270,6 @@ def profile(request):
     )
 
     if request.method == 'POST':
-
         form = ProfileForm(
             request.POST,
             request.FILES,
@@ -292,7 +277,6 @@ def profile(request):
         )
 
         if form.is_valid():
-
             form.save()
 
             messages.success(
@@ -312,9 +296,7 @@ def profile(request):
     })
 
 
-# --------------------------------------------------
 # 9. VIEW MY BORROWING INQUIRIES
-# --------------------------------------------------
 
 @login_required
 def my_inquiries(request):
@@ -331,9 +313,7 @@ def my_inquiries(request):
     })
 
 
-# --------------------------------------------------
-# 10. VIEW INQUIRIES RECEIVED FOR MY BOOKS
-# --------------------------------------------------
+# 10. VIEW RECEIVED INQUIRIES
 
 @login_required
 def received_inquiries(request):
@@ -350,37 +330,55 @@ def received_inquiries(request):
     })
 
 
-# --------------------------------------------------
 # 11. UPDATE BORROWING INQUIRY STATUS
-# --------------------------------------------------
 
 @login_required
 @require_POST
 def update_inquiry_status(request, pk):
 
-    inquiry = get_object_or_404(
-        BorrowingInquiry,
-        pk=pk,
-        book__owner=request.user
-    )
-
     new_status = request.POST.get('status')
 
-    if new_status in ['Approved', 'Rejected']:
+    if new_status not in ['Approved', 'Rejected']:
+        messages.error(request, 'Invalid inquiry status.')
+        return redirect('received_inquiries')
+
+    with transaction.atomic():
+
+        inquiry = get_object_or_404(
+            BorrowingInquiry.objects.select_for_update(),
+            pk=pk,
+            book__owner=request.user
+        )
+
+        if inquiry.status != 'Pending':
+            messages.warning(
+                request,
+                'This inquiry has already been processed.'
+            )
+            return redirect('received_inquiries')
+
+        if new_status == 'Approved':
+
+            book = Book.objects.select_for_update().get(
+                pk=inquiry.book_id
+            )
+
+            if book.availability_status != 'Available':
+                messages.error(
+                    request,
+                    'This book is no longer available.'
+                )
+                return redirect('received_inquiries')
+
+            book.availability_status = 'Borrowed'
+            book.save(update_fields=['availability_status'])
 
         inquiry.status = new_status
         inquiry.save(update_fields=['status'])
 
-        messages.success(
-            request,
-            f'Borrowing inquiry {new_status.lower()} successfully!'
-        )
-
-    else:
-
-        messages.error(
-            request,
-            'Invalid inquiry status.'
-        )
+    messages.success(
+        request,
+        f'Borrowing inquiry {new_status.lower()} successfully!'
+    )
 
     return redirect('received_inquiries')
