@@ -137,8 +137,9 @@ def book_update(request, pk):
 
 # 5. DELETE A BOOK
 
+# 5. DELETE A BOOK
+
 @login_required
-@require_POST
 def book_delete(request, pk):
 
     book = get_object_or_404(
@@ -147,27 +148,40 @@ def book_delete(request, pk):
         owner=request.user
     )
 
-    # Do not delete a book with active inquiries.
-    if book.borrowinginquiry_set.filter(
-        status='Pending'
-    ).exists():
-
-        messages.error(
+    # GET request: Display confirmation page
+    if request.method == 'GET':
+        return render(
             request,
-            'You cannot delete a book with pending inquiries.'
+            'books/book_confirm_delete.html',
+            {'book': book}
         )
 
-        return redirect('book_detail', pk=book.pk)
+    # POST request: Delete the book
+    if request.method == 'POST':
 
-    book.delete()
+        # Check for pending borrowing inquiries
+        pending_inquiries = BorrowingInquiry.objects.filter(
+            book=book,
+            status='Pending'
+        ).exists()
 
-    messages.success(
-        request,
-        'Book deleted successfully!'
-    )
+        if pending_inquiries:
+            messages.error(
+                request,
+                'You cannot delete a book with pending inquiries.'
+            )
+            return redirect('book_detail', pk=book.pk)
 
-    return redirect('catalog')
+        book.delete()
 
+        messages.success(
+            request,
+            'Book deleted successfully!'
+        )
+
+        return redirect('catalog')
+
+    return redirect('book_detail', pk=book.pk)
 
 # 6. SUBMIT A BORROWING INQUIRY
 
@@ -194,10 +208,9 @@ def borrow_inquiry(request, pk):
         return redirect('book_detail', pk=book.pk)
 
     existing_inquiry = BorrowingInquiry.objects.filter(
-        book=book,
-        user=request.user,
-        status='Pending'
-    ).exists()
+    book=book,
+    status='Pending'
+).exists()
 
     if existing_inquiry:
         messages.warning(
