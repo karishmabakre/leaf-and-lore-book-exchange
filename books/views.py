@@ -261,10 +261,8 @@ def signup(request):
 
 
 # 8. USER PROFILE
-
 @login_required
 def profile(request):
-
     profile_obj, created = Profile.objects.get_or_create(
         user=request.user
     )
@@ -278,23 +276,15 @@ def profile(request):
 
         if form.is_valid():
             form.save()
-
-            messages.success(
-                request,
-                'Your profile has been updated successfully!'
-            )
-
+            messages.success(request, "Profile updated successfully!")
             return redirect('profile')
-
     else:
         form = ProfileForm(instance=profile_obj)
 
     return render(request, 'books/profile.html', {
-        'form': form,
         'profile_obj': profile_obj,
-        'user': request.user,
+        'form': form
     })
-
 
 # 9. VIEW MY BORROWING INQUIRIES
 
